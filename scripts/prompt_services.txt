@@ -1,0 +1,52 @@
+Gere o arquivo `wallet_services.py` de um aplicativo Python 3.9 (somente biblioteca padrão) para Ravencoin.
+
+O arquivo deve conter duas partes.
+
+PARTE 1 — Estatísticas de pool:
+
+```python
+@dataclass
+class PoolStats:
+    balance_rvn: float = 0.0
+    paid_rvn: float = 0.0
+    workers: int = 0
+    current_hashrate_hs: float = 0.0
+    raw: dict = field(default_factory=dict)
+    error: str = ""
+```
+
+Função:
+```python
+def fetch_pool_stats(url_template: str, wallet: str, timeout: float = 10.0) -> PoolStats
+```
+
+- `url_template` pode conter `{wallet}`; substitua pela carteira.
+- Use `urllib.request` com `User-Agent: rvn-miner-gui/1.0`, `Accept: application/json`.
+- Em erro de rede/HTTP/JSON, retorne `PoolStats(error="...")` sem lançar exceção.
+- Suporte aos formatos:
+  - 2Miners: objeto `stats` com `balance` (RVN), `paid` (RVN), `workers`, `currentHashrate` (H/s).
+  - HeroMiners: objeto `stats` com `balance`, `paid`, `workers`, `hashrate`; se `balance` ou `paid` forem maiores que 1_000_000, divida por 100_000_000 (unidades atômicas).
+  - Genérico: procure `stats` ou a raiz; aceite `balance`, `paid`, `workers`, `currentHashrate`, `hashrate`, `current_hashrate`.
+- Converta valores para float/int com tolerância a strings e valores ausentes.
+
+PARTE 2 — RPC do nó Ravencoin:
+
+```python
+class RPCError(Exception):
+    pass
+
+class RavencoinRPC:
+    def __init__(self, url: str, user: str, password: str, timeout: float = 20.0) -> None
+    def call(self, method: str, params: list | None = None) -> Any
+    def get_balance(self) -> float
+    def send_all(self, address: str, subtract_fee: bool = True) -> str
+```
+
+- `call` faz POST JSON-RPC 1.0 para `url` com autenticação básica (`base64`), `Content-Type: application/json`, `Connection: close`.
+- Payload: `{"jsonrpc": "1.0", "id": "rvn-miner-gui", "method": method, "params": params or []}`.
+- Se `error` vier no JSON, levante `RPCError` com a mensagem; nunca inclua usuário/senha na mensagem.
+- `get_balance` chama `getbalance` e retorna float.
+- `send_all` chama `getbalance`; se saldo <= 0, levante `RPCError("Saldo insuficiente")`; chama `sendtoaddress` com `[address, amount, "", "", subtract_fee]` e retorna o txid (str).
+- Docstrings e comentários em português.
+- Sem `if __name__ == "__main__"`.
+- Entregue somente o conteúdo do arquivo, sem cercas de markdown.

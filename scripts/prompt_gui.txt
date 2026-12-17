@@ -1,0 +1,82 @@
+Gere o arquivo `rvn_miner_gui.py`: interface gráfica Tkinter (Python 3.9, somente biblioteca padrão) para orquestrar mineração de Ravencoin (KawPow) em uma máquina do usuário.
+
+IMPORTANTE: o aplicativo NÃO implementa o algoritmo KawPow em Python. Ele inicia um minerador nativo (T-Rex, lolMiner, SRBMiner ou TeamRedMiner) via subprocesso e exibe as estatísticas. Deixe isso claro no docstring e na interface.
+
+Módulos já existentes que devem ser importados:
+
+```python
+from miner_adapters import get_adapter, MinerStats
+from wallet_services import fetch_pool_stats, RavencoinRPC, RPCError, PoolStats
+from rvn_address import is_valid_rvn_address
+```
+
+Configuração:
+
+- Arquivo `config.json` ao lado do script. Se não existir, crie com os padrões abaixo.
+- Estrutura padrão:
+```json
+{
+  "wallet": "RQ68mmPT5ZidMo92RcugrvCmWtmTw9j5Kx",
+  "worker": "rig1",
+  "pool_host": "rvn.2miners.com",
+  "pool_port": 6060,
+  "pool_password": "x",
+  "miner_type": "t-rex",
+  "miner_path": "t-rex",
+  "api_host": "127.0.0.1",
+  "api_port": 4068,
+  "pool_stats_url": "https://rvn.2miners.com/api/accounts/{wallet}",
+  "refresh_seconds": 5,
+  "rpc_enabled": false,
+  "rpc_url": "http://127.0.0.1:8766",
+  "rpc_user": "rpcuser",
+  "rpc_password": "rpcpassword",
+  "extra_args": []
+}
+```
+- Carregue e salve com `json`, escrita atômica (arquivo temporário + `os.replace`), preservando chaves desconhecidas.
+- O caminho do config deve funcionar tanto rodando como script quanto congelado (PyInstaller): use `sys.executable` se `getattr(sys, "frozen", False)`, senão `__file__`.
+
+Interface:
+
+- Janela principal com título "Ravencoin Miner GUI — KawPow".
+- Seção "Configuração" com campos (use `ttk.Entry`, `ttk.Combobox`):
+  - Carteira RVN, Worker, Pool host, Pool port, Senha do pool, Minerador (t-rex/lolminer/srbminer/teamredminer/demo), Caminho do executável, Porta da API, URL de estatísticas do pool, Atualizar a cada (s).
+- Botões: "Salvar configuração", "Iniciar mineração", "Parar", "Transferir para carteira", "Abrir painel do pool".
+- Painel de estatísticas com labels grandes:
+  - Status, Hashrate (MH/s), Shares aceitos, Shares rejeitados, Uptime, Saldo no pool (RVN), Total pago (RVN), Workers, Estimativa RVN/dia.
+- Caixa de log (`ScrolledText`, somente leitura) com timestamp.
+- Barra de status inferior.
+- Layout com `grid`, redimensionável; mínimo 900x650.
+
+Comportamento:
+
+- "Iniciar":
+  - Valide a carteira com `is_valid_rvn_address`; se inválida, mostre erro e não inicie.
+  - Valide host, porta (1-65535), caminho do minerador (exceto demo), porta da API.
+  - Salve a configuração.
+  - Para `demo`: não crie subprocesso; apenas inicie o polling simulado.
+  - Para os demais: monte o comando com `get_adapter(...).build_command(cfg)`; inicie com `subprocess.Popen(cmd, stdout=PIPE, stderr=STDOUT, text=True, bufsize=1)`; no Windows use `creationflags=subprocess.CREATE_NO_WINDOW`; no POSIX use `start_new_session=True`.
+  - Inicie uma thread leitora que envia cada linha para uma `queue.Queue`.
+  - Inicie uma thread de polling que a cada `refresh_seconds` busca `adapter.stats_url(cfg)` e `fetch_pool_stats(...)`, e envia os resultados para a fila.
+  - A thread principal consome a fila com `root.after(200, ...)` e atualiza a UI. Nunca atualize widgets de threads secundárias.
+- "Parar": encerre o processo com `terminate()`, aguarde 5 s, `kill()` se necessário; pare as threads; atualize o status.
+- "Transferir para carteira":
+  - Se `rpc_enabled` for falso: mostre uma mensagem explicando que o pool paga automaticamente para a carteira configurada no limiar do pool, e ofereça abrir o painel do pool.
+  - Se verdadeiro: peça confirmação com o saldo atual e o endereço; execute `RavencoinRPC(...).send_all(wallet)` em thread; mostre o txid ou o erro.
+  - Nunca registre a senha do RPC no log.
+- "Abrir painel do pool": abra a URL do pool no navegador (`webbrowser.open`). Derive uma URL de dashboard a partir de `pool_stats_url` (remova `/api/...` e use a raiz) ou use `https://rvn.2miners.com` como fallback.
+- Ao fechar a janela: pare o minerador e saia.
+- Se o minerador ou a API estiverem offline, não trave a UI; mostre status "offline" e continue tentando.
+- Formate hashrate: H/s, kH/s, MH/s, GH/s; uptime como `HH:MM:SS`; RVN com 4 casas.
+- Estimativa RVN/dia: use o hashrate do minerador e o hashrate da rede se disponível nos dados do pool; caso contrário, mostre "—". Não invente fórmula com preço.
+- Log: mensagens de início/parada, erros, shares e txid.
+
+Qualidade:
+
+- Trate exceções em todos os pontos de rede/processo.
+- Use `threading.Event` para parar as threads.
+- Sem dependências externas.
+- Comentários e docstrings em português.
+- `if __name__ == "__main__": main()`.
+- Entregue somente o conteúdo do arquivo, sem cercas de markdown.

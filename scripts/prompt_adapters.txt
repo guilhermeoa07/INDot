@@ -1,0 +1,47 @@
+Gere o arquivo `miner_adapters.py` de um aplicativo Python 3.9 (somente biblioteca padrão) que orquestra mineradores nativos de Ravencoin (algoritmo KawPow).
+
+Requisitos técnicos:
+
+- Use `dataclasses`, `typing`, `shlex` se necessário. Sem dependências externas.
+- Defina:
+
+```python
+@dataclass
+class MinerStats:
+    hashrate_hs: float = 0.0
+    accepted: int = 0
+    rejected: int = 0
+    uptime_s: int = 0
+    raw: dict = field(default_factory=dict)
+```
+
+- Classe base `MinerAdapter` com:
+  - atributo `name: str`
+  - `build_command(self, cfg: dict) -> list[str]`
+  - `stats_url(self, cfg: dict) -> str`
+  - `parse_stats(self, data: dict) -> MinerStats`
+- Função `get_adapter(kind: str) -> MinerAdapter` que aceita, sem diferenciar maiúsculas: `t-rex`, `trex`, `lolminer`, `srbminer`, `teamredminer`, `demo`. Para `demo`, retorne um adaptador que não executa nada e gera estatísticas simuladas.
+- O dicionário `cfg` contém:
+  - `wallet` (str), `worker` (str)
+  - `pool_host` (str), `pool_port` (int), `pool_password` (str, padrão "x")
+  - `miner_path` (str)
+  - `api_host` (str, padrão "127.0.0.1"), `api_port` (int, padrão 4068)
+  - `extra_args` (list[str], opcional)
+- Comandos corretos:
+  - T-Rex: `-a kawpow -o stratum+tcp://HOST:PORT -u WALLET.WORKER -p PASS --api-bind HOST:PORT_API`
+  - lolMiner: `--algo KAWPAW --pool HOST:PORT --user WALLET.WORKER --pass PASS --apihost HOST --apiport PORT_API`
+  - SRBMiner-MULTI: `--algorithm kawpow --pool HOST:PORT --wallet WALLET.WORKER --password PASS --api-enable --api-port PORT_API --api-rig-id WORKER`
+  - TeamRedMiner: `-a kawpow -o stratum+tcp://HOST:PORT -u WALLET.WORKER -p PASS --api_listen HOST:PORT_API`
+  - Sempre inclua `extra_args` no final, se existir.
+- `stats_url`:
+  - T-Rex, lolMiner e TeamRedMiner: `http://HOST:PORT_API/summary`
+  - SRBMiner: `http://HOST:PORT_API/`
+- `parse_stats` deve ser tolerante a variações de JSON e nunca lançar exceção:
+  - T-Rex: `hashrate` (H/s); `shares.accepted` e `shares.rejected` podem ser listas ou inteiros; `uptime`.
+  - lolMiner: somar `Workers[].Hashrate`; `Session.Accepted`, `Session.Rejected`; uptime por `Session.Startup` ou `Session.StartupTime` (se for timestamp, calcule contra `time.time()`).
+  - SRBMiner: `hashrate` pode ser número, lista ou dicionário com chave `total`; shares em `shares.accepted`/`shares.rejected`; uptime em `uptime` ou `runtime`.
+  - TeamRedMiner: `SUMMARY` é uma lista; pegue o primeiro elemento; hashrate em `Kawpow`/`MHS`/`Hashrate`; shares em `Accepted`/`Rejected`; uptime em `Elapsed`.
+  - Converta MH/s para H/s quando o campo indicar MH/s.
+- Docstrings e comentários em português.
+- Não inclua `if __name__ == "__main__"` nem código de teste.
+- Entregue somente o conteúdo do arquivo, sem cercas de markdown.
