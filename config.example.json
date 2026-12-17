@@ -1,0 +1,25 @@
+{
+  "wallet": "RQ68mmPT5ZidMo92RcugrvCmWtmTw9j5Kx",
+  "worker": "rig1",
+  "pool_host": "rvn.2miners.com",
+  "pool_port": 6060,
+  "pool_password": "x",
+  "miner_type": "t-rex",
+  "miner_path": "t-rex",
+  "api_host": "127.0.0.1",
+  "api_port": 4067,
+  "pool_stats_url": "https://rvn.2miners.com/api/accounts/{wallet}",
+  "network_stats_url": "https://rvn.2miners.com/api/stats",
+  "refresh_seconds": 5,
+  "rpc_enabled": false,
+  "rpc_url": "http://127.0.0.1:8766",
+  "rpc_user": "rpcuser",
+  "rpc_password": "troque-esta-senha",
+  "extra_args": [
+    "--temperature-limit",
+    "80",
+    "--temperature-start",
+    "70"
+  ],
+  "python_cpu_limit_percent": 90
+}
